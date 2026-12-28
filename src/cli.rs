@@ -1,119 +1,111 @@
 // Copyright (c) 2025 rtpl Contributors
 // SPDX-License-Identifier: MIT
 //
-use anyhow::{anyhow, Result};
-use clap::{Parser, ValueEnum};
-
-#[derive(Debug, Clone, PartialEq, ValueEnum)]
-pub enum StdinType {
-    Template,
-    Data,
-    None,
-}
+use clap::Parser;
+use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
 pub struct Args {
-    #[arg(short, long)]
-    pub template: Option<String>,
+    #[arg(short, long, value_name = "FILE")]
+    pub template: PathBuf,
 
-    #[arg(long, value_enum)]
-    pub stdin: Option<StdinType>,
-
-    #[arg(short, long)]
+    #[arg(short, long, value_name = "FILE")]
     pub output: Option<String>,
 
-    #[arg(long)]
-    pub data_file: Option<String>,
-}
-
-pub fn load_defaults(args: &mut Args) -> Result<()> {
-    if args.stdin.is_none() {
-        if args.template.is_some() && args.data_file.is_some() {
-            args.stdin = Some(StdinType::None);
-        } else if args.template.is_some() {
-            args.stdin = Some(StdinType::Data);
-        } else {
-            args.stdin = Some(StdinType::Template);
-        }
-    }
-
-    if args.template.is_none() && args.stdin != Some(StdinType::Template) {
-        return Err(anyhow!("No template provided"));
-    }
-
-    Ok(())
+    #[arg(value_name = "DATA_FILE")]
+    pub data_files: Vec<PathBuf>,
 }
 
 pub fn parse_args() -> Args {
     Args::parse()
 }
 
-/*
- * Unit tests
- */
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::error::ErrorKind;
 
     #[test]
-    fn test_args_with_template_only() {
-        let mut args = Args {
-            template: Some("test.j2".to_string()),
-            data_file: None,
-            output: None,
-            stdin: None,
-        };
+    fn requires_a_template() {
+        for arguments in [vec!["rtpl"], vec!["rtpl", "data.json"]] {
+            let error = Args::try_parse_from(arguments).unwrap_err();
 
-        let expected_stdin = Some(StdinType::Data);
-        let result = load_defaults(&mut args);
-
-        assert!(result.is_ok());
-        assert_eq!(args.stdin, expected_stdin);
+            assert_eq!(error.kind(), ErrorKind::MissingRequiredArgument);
+        }
     }
 
     #[test]
-    fn test_args_with_no_template() {
-        let mut args = Args {
-            template: None,
-            data_file: None,
-            output: None,
-            stdin: Some(StdinType::Template),
-        };
+    fn parses_short_template_without_data_files() {
+        let args = Args::try_parse_from(["rtpl", "-t", "config.j2"]).unwrap();
 
-        let result = load_defaults(&mut args);
-
-        assert!(result.is_ok());
+        assert_eq!(args.template, PathBuf::from("config.j2"));
+        assert_eq!(args.output, None);
+        assert!(args.data_files.is_empty());
     }
 
     #[test]
-    fn test_args_with_no_template_error() {
-        let mut args = Args {
-            template: None,
-            data_file: None,
-            output: None,
-            stdin: Some(StdinType::Data),
-        };
+    fn parses_long_template_and_output() {
+        let args = Args::try_parse_from([
+            "rtpl",
+            "--template",
+            "templates/config.j2",
+            "--output",
+            "rendered/{name}.conf",
+        ])
+        .unwrap();
 
-        let result = load_defaults(&mut args);
-
-        assert!(result.is_err());
-        assert_eq!(result.unwrap_err().to_string(), "No template provided");
+        assert_eq!(args.template, PathBuf::from("templates/config.j2"));
+        assert_eq!(args.output.as_deref(), Some("rendered/{name}.conf"));
     }
 
     #[test]
-    fn test_args_with_template_and_data() {
-        let mut args = Args {
-            template: Some("test.j2".to_string()),
-            data_file: Some("data.json".to_string()),
-            output: None,
-            stdin: None,
-        };
+    fn parses_short_output() {
+        let args = Args::try_parse_from([
+            "rtpl",
+            "-t",
+            "config.j2",
+            "-o",
+            "combined.conf",
+            "data.json",
+        ])
+        .unwrap();
 
-        let expected_stdin = Some(StdinType::None);
-        let result = load_defaults(&mut args);
+        assert_eq!(args.output.as_deref(), Some("combined.conf"));
+        assert_eq!(args.data_files, vec![PathBuf::from("data.json")]);
+    }
 
-        assert!(result.is_ok());
-        assert_eq!(args.stdin, expected_stdin);
+    #[test]
+    fn rejects_legacy_input_options() {
+        for arguments in [
+            vec!["rtpl", "-t", "config.j2", "--stdin", "data"],
+            vec!["rtpl", "-t", "config.j2", "--data-file", "data.json"],
+        ] {
+            let error = Args::try_parse_from(arguments).unwrap_err();
+
+            assert_eq!(error.kind(), ErrorKind::UnknownArgument);
+        }
+    }
+
+    #[test]
+    fn preserves_positional_data_file_order() {
+        let args = Args::try_parse_from([
+            "rtpl",
+            "-t",
+            "config.j2",
+            "defaults.json",
+            "production.json",
+            "extra.json",
+        ])
+        .unwrap();
+
+        assert_eq!(
+            args.data_files,
+            vec![
+                PathBuf::from("defaults.json"),
+                PathBuf::from("production.json"),
+                PathBuf::from("extra.json"),
+            ]
+        );
     }
 }

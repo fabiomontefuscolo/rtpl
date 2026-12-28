@@ -145,6 +145,18 @@ mod tests {
     }
 
     #[test]
+    fn renders_env_filter_with_dynamic_variable_name() {
+        let renderer = TemplateRenderer::new("{{ variable_name | env }}").unwrap();
+        let context = json!({"variable_name": "RTPL_TEST_TEMPLATE_ENV_DYNAMIC"});
+        std::env::set_var("RTPL_TEST_TEMPLATE_ENV_DYNAMIC", "dynamic-value");
+
+        let result = renderer.render(&context);
+        std::env::remove_var("RTPL_TEST_TEMPLATE_ENV_DYNAMIC");
+
+        assert_eq!(result.unwrap(), "dynamic-value");
+    }
+
+    #[test]
     fn registers_the_tojson_filter_during_construction() {
         let renderer =
             TemplateRenderer::new("{{ data | tojson }}|{{ data | tojson(indent=2) }}").unwrap();

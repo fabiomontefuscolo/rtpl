@@ -34,6 +34,7 @@
 //! ## Available Filters
 //!
 //! - **`tojson`** - Converts a value to JSON format (supports optional `indent` parameter)
+//! - **`env`** - Retrieves an environment variable (supports optional `default` parameter)
 //!
 //! ## Example
 //!
@@ -70,9 +71,41 @@ use tera::{Error as TeraError, Value as TeraValue};
 pub fn register_filters(tera: &mut tera::Tera) {
     // JSON filters (Jinja2-compatible)
     tera.register_filter("tojson", tojson);
+    tera.register_filter("env", env);
 
     // Add more custom filters here following the same pattern:
     // tera.register_filter("filter_name", filter_function);
+}
+
+/// Retrieves a process environment variable by name.
+///
+/// The filtered value must be a string containing the variable name. If the
+/// variable is unavailable, the optional `default` argument is returned.
+/// Otherwise, an unavailable variable without a default is an error.
+///
+/// # Examples
+///
+/// ```text
+/// {{ "USER" | env }}
+/// {{ "DATE" | env(default="Unknown") }}
+/// {{ variable_name | env }}
+/// ```
+fn env(value: &TeraValue, args: &HashMap<String, TeraValue>) -> Result<TeraValue, TeraError> {
+    let name = value.as_str().ok_or_else(|| {
+        TeraError::msg(format!(
+            "Filter `env` expects a string variable name, received `{value}`"
+        ))
+    })?;
+
+    match std::env::var(name) {
+        Ok(value) => Ok(TeraValue::String(value)),
+        Err(_) => match args.get("default") {
+            Some(default) => Ok(default.clone()),
+            None => Err(TeraError::msg(format!(
+                "Environment variable `{name}` not found"
+            ))),
+        },
+    }
 }
 
 /// Converts a value to JSON format
@@ -142,6 +175,18 @@ mod tests {
         let mut tera = Tera::default();
         register_filters(&mut tera);
         tera
+    }
+
+    fn error_chain(error: &TeraError) -> String {
+        let mut messages = vec![error.to_string()];
+        let mut source = std::error::Error::source(error);
+
+        while let Some(error) = source {
+            messages.push(error.to_string());
+            source = error.source();
+        }
+
+        messages.join(": ")
     }
 
     #[test]
@@ -328,5 +373,62 @@ mod tests {
         let result = tera.render("test", &context).unwrap();
 
         assert_eq!(result, "null");
+    }
+
+    #[test]
+    fn env_filter_returns_literal_and_empty_values() {
+        let mut tera = setup_tera();
+        tera.add_raw_template(
+            "test",
+            "{{ \"RTPL_TEST_ENV_LITERAL\" | env }}|{{ \"RTPL_TEST_ENV_EMPTY\" | env(default=\"fallback\") }}",
+        )
+        .unwrap();
+
+        std::env::set_var("RTPL_TEST_ENV_LITERAL", "present");
+        std::env::set_var("RTPL_TEST_ENV_EMPTY", "");
+        let result = tera.render("test", &Context::new());
+        std::env::remove_var("RTPL_TEST_ENV_LITERAL");
+        std::env::remove_var("RTPL_TEST_ENV_EMPTY");
+
+        assert_eq!(result.unwrap(), "present|");
+    }
+
+    #[test]
+    fn env_filter_uses_default_for_missing_variable() {
+        let mut tera = setup_tera();
+        tera.add_raw_template(
+            "test",
+            "{{ \"RTPL_TEST_ENV_MISSING_DEFAULT\" | env(default=\"Unknown\") }}",
+        )
+        .unwrap();
+
+        std::env::remove_var("RTPL_TEST_ENV_MISSING_DEFAULT");
+        let result = tera.render("test", &Context::new());
+
+        assert_eq!(result.unwrap(), "Unknown");
+    }
+
+    #[test]
+    fn env_filter_rejects_missing_variable_without_default() {
+        let mut tera = setup_tera();
+        tera.add_raw_template("test", "{{ \"RTPL_TEST_ENV_MISSING\" | env }}")
+            .unwrap();
+
+        std::env::remove_var("RTPL_TEST_ENV_MISSING");
+        let error = tera.render("test", &Context::new()).unwrap_err();
+        let message = error_chain(&error);
+
+        assert!(message.contains("RTPL_TEST_ENV_MISSING"), "{message}");
+    }
+
+    #[test]
+    fn env_filter_rejects_non_string_variable_name() {
+        let mut tera = setup_tera();
+        tera.add_raw_template("test", "{{ 42 | env }}").unwrap();
+
+        let error = tera.render("test", &Context::new()).unwrap_err();
+        let message = error_chain(&error);
+
+        assert!(message.contains("string"), "{message}");
     }
 }

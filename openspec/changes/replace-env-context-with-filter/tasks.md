@@ -2,8 +2,8 @@
 
 ## 1. Environment filter
 
-- [ ] 1.1 Add filter and renderer tests for literal and dynamic variable names, supplied defaults, missing-variable errors, empty values, and non-string input; use controlled test-specific environment names and confirm the new `env` cases fail before implementation with `cargo test env`.
-- [ ] 1.2 Implement and register the `env` filter in `src/filters.rs`, update its module documentation, and verify the new cases plus existing filters pass with `cargo test env` and `cargo test filters::tests`.
+- [x] 1.1 Add filter and renderer tests for literal and dynamic variable names, supplied defaults, missing-variable errors, empty values, and non-string input; use controlled test-specific environment names and confirm the new `env` cases fail before implementation with `cargo test env`.
+- [x] 1.2 Implement and register the `env` filter in `src/filters.rs`, update its module documentation, and verify the new cases plus existing filters pass with `cargo test env` and `cargo test filters::tests`.
 
 ## 2. Unmodified data contexts and migration
 

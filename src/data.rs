@@ -163,7 +163,7 @@ mod tests {
 
     impl Read for FailingReader {
         fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
-            Err(io::Error::new(io::ErrorKind::Other, "read failed"))
+            Err(io::Error::other("read failed"))
         }
     }
 
@@ -199,7 +199,7 @@ mod tests {
 
         for (index, content) in ["", " \n\t\r "].into_iter().enumerate() {
             let path = write_data_file(directory.path(), &format!("empty-{index}.json"), content);
-            let error = load_data_inputs(&[path.clone()]).unwrap_err();
+            let error = load_data_inputs(std::slice::from_ref(&path)).unwrap_err();
             let message = format!("{error:#}");
 
             assert!(
@@ -215,7 +215,7 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let path = write_data_file(directory.path(), "invalid.json", "{not-json");
 
-        let error = load_data_inputs(&[path.clone()]).unwrap_err();
+        let error = load_data_inputs(std::slice::from_ref(&path)).unwrap_err();
         let message = format!("{error:#}");
 
         assert!(
@@ -245,7 +245,7 @@ mod tests {
             .enumerate()
         {
             let path = write_data_file(directory.path(), &format!("root-{index}.json"), content);
-            let error = load_data_inputs(&[path.clone()]).unwrap_err();
+            let error = load_data_inputs(std::slice::from_ref(&path)).unwrap_err();
             let message = format!("{error:#}");
 
             assert!(message.contains("object"), "{message}");
@@ -289,7 +289,7 @@ mod tests {
         let directory = TempDir::new().unwrap();
         let path = directory.path().join("missing.json");
 
-        let error = load_data_inputs(&[path.clone()]).unwrap_err();
+        let error = load_data_inputs(std::slice::from_ref(&path)).unwrap_err();
         let message = format!("{error:#}");
 
         assert!(message.contains("Failed to read JSON file"), "{message}");

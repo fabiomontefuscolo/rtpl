@@ -21,6 +21,7 @@ The change crosses CLI parsing, input loading, rendering orchestration, and outp
 - Do not add TOML or other data formats, change filters, or alter existing object-to-Tera context conversion.
 - Do not expand wildcards inside RTPL; the shell supplies the resulting ordered file list.
 - Do not implicitly create missing output directories.
+- Do not provide transactional output across files or stdout; the no-partial-output guarantee ends when output writing begins.
 
 ## Decisions
 
@@ -36,11 +37,11 @@ Build an ordered list of input jobs from positional files. If that list is non-e
 
 For non-interactive stdin, read it once. Return an empty JSON object for whitespace-only input; otherwise parse JSON with the existing stdin-specific error context. For interactive stdin, create one empty-data job without reading. This avoids blocking terminal users and avoids empty-stdin failures in CI.
 
-Extract JSON parsing into reader-based helpers so file and stdin behavior can be unit-tested without replacing process-global stdin. Preserve source labels in errors so users can identify the failing file.
+Extract JSON parsing into reader-based helpers so file and stdin behavior can be unit-tested without replacing process-global stdin. Require an object root after parsing either source and reject arrays, scalars, and null with source-specific errors. Preserve source labels in errors so users can identify the failing file.
 
 ### Treat rendering as a batch of independent jobs
 
-Load and compile the template once, then create one fresh context per input. Add `_ENV` separately to every object context and render jobs in vector order. No job receives another job's JSON value.
+Load and compile the template once, then create one fresh object context per input. Add `_ENV` separately to every context and render jobs in vector order. No job receives another job's JSON value.
 
 Reuse the compiled Tera template for all jobs rather than reparsing it for every file. Keep custom-filter registration in the renderer construction path so single- and multi-input behavior remains identical.
 
@@ -50,22 +51,22 @@ Represent output as one of three modes: stdout, a combined file, or a per-input 
 
 Pattern mode requires at least one positional file input, since stdin and empty input have no filename. Resolve all output paths before rendering and reject duplicates using their normalized lexical path strings. Do not access or create output files during this preflight.
 
-For stdout and combined-file mode, concatenate the exact result strings without additional bytes. For pattern mode, pair each result with its precomputed path. Render the complete batch before writing any results so an input or rendering error cannot leave a partial output batch; this trades memory proportional to total rendered size for predictable failure behavior.
+For stdout and combined-file mode, concatenate the exact result strings without additional bytes. For pattern mode, pair each result with its precomputed path. Render the complete batch before writing any results so an input, output-path validation, or rendering error cannot leave a partial output batch. Output I/O failures may leave already-written results; transactional staging and rollback are outside this change. Buffering trades memory proportional to total rendered size for predictable pre-write failure behavior.
 
 Retain `anyhow` context at each stage. Clap diagnostics and runtime errors naturally go to stderr, while the application writes only rendered content to stdout.
 
 ### Test through pure helpers and process-level smoke tests
 
-Update existing unit tests for the new argument and loader shapes. Add focused tests for stdin content classification, per-input context isolation, concatenation without separators, `{name}` expansion, and collision detection.
+Update existing unit tests for the new argument and loader shapes. Add focused tests for stdin content classification, non-object root rejection, per-input context isolation, concatenation without separators, `{name}` expansion, and collision detection.
 
-Add integration tests using Cargo's binary path and `std::process::Command` for required-template validation, multiple positional files, piped stdin, combined output, and split output. Use `tempfile` already present in dev-dependencies; no new test dependency is needed. Verify `rtpl --help` and `rtpl --version` as final smoke checks.
+Add integration tests using Cargo's binary path and `std::process::Command` for required-template validation, multiple positional files, piped stdin, combined output, split output into existing directories, and no output on pre-write failures. Use `tempfile` already present in dev-dependencies; no new test dependency is needed. Verify `rtpl --help` and `rtpl --version` as final smoke checks.
 
 ## Risks / Trade-offs
 
 - [Existing scripts using template stdin or removed options will fail] → Document explicit before/after commands and release the breaking interface as 0.2.0.
 - [Concatenated structured documents can be invalid without delimiters] → Preserve exact template output and document that templates must provide any desired separators or trailing newlines.
 - [Different directories can contain identical file stems] → Resolve and reject duplicate output paths before writing.
-- [Rendering an entire batch before output increases peak memory use] → Prefer predictable all-or-error behavior for this small CLI; revisit streaming only if large-batch usage demonstrates a need.
+- [Rendering an entire batch before output increases peak memory use] → Prefer predictable no-output behavior for pre-write failures in this small CLI; output I/O failures may still leave partial results. Revisit buffering only if large-batch usage demonstrates a need.
 - [Terminal detection can differ across execution environments] → Treat empty non-interactive stdin as empty data and cover both reader classification and process-level pipe tests.
 
 ## Migration Plan

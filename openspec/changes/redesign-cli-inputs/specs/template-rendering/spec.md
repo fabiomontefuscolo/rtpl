@@ -47,6 +47,13 @@ When no positional data files are supplied, the CLI SHALL use non-interactive st
 - **WHEN** the user invokes `rtpl -t config.j2` interactively without positional data files
 - **THEN** the CLI renders once with an empty data object without waiting for JSON input
 
+### Requirement: JSON object data roots
+Every selected file or stdin data input SHALL contain a JSON object at its root. The CLI SHALL reject non-object JSON roots with an actionable diagnostic identifying the input source.
+
+#### Scenario: Non-object JSON supplied
+- **WHEN** a selected data file or non-empty stdin contains an array, scalar, or null as its root
+- **THEN** the CLI rejects the data input and exits unsuccessfully
+
 ### Requirement: Independent rendering jobs
 The CLI SHALL apply the selected template independently to every data input. Each job SHALL have only its own JSON values at the root context and its own `_ENV` environment object.
 
@@ -80,6 +87,7 @@ When `--output <FILE>` contains no `{name}` placeholder, the CLI SHALL write the
 When `--output` contains `{name}`, the CLI SHALL write one output per positional data file, replacing `{name}` with the file stem. The CLI SHALL reject output-path collisions before writing files.
 
 #### Scenario: Wildcard inputs produce separate files
+- **GIVEN** the `rendered` directory exists
 - **WHEN** the user invokes `rtpl -t config.j2 defaults.json production.json -o 'rendered/{name}.conf'`
 - **THEN** the CLI writes the independent results to `rendered/defaults.conf` and `rendered/production.conf`
 
@@ -92,7 +100,7 @@ When `--output` contains `{name}`, the CLI SHALL write one output per positional
 - **THEN** the CLI rejects the invocation and explains that `{name}` requires file-based data inputs
 
 ### Requirement: Invalid data input handling
-The CLI SHALL report unreadable files, invalid JSON, and template rendering failures with a non-zero exit status and actionable diagnostics on stderr.
+The CLI SHALL report unreadable files, invalid JSON, and template rendering failures with a non-zero exit status and actionable diagnostics on stderr. Before emitting rendered output, the CLI SHALL load the template and every selected data input, validate output paths, and render every job. A failure in these stages SHALL NOT produce rendered stdout or create, truncate, or modify output files. This guarantee does not apply to output I/O failures after writing begins.
 
 #### Scenario: Invalid JSON data file
 - **WHEN** a positional data file does not contain valid JSON
@@ -101,3 +109,8 @@ The CLI SHALL report unreadable files, invalid JSON, and template rendering fail
 #### Scenario: Stdin contains invalid JSON
 - **WHEN** non-empty stdin is selected as data but does not contain valid JSON
 - **THEN** the CLI reports that stdin data could not be parsed and exits unsuccessfully
+
+#### Scenario: Rendering fails before output
+- **GIVEN** a batch whose first job can render successfully
+- **WHEN** a later job fails during rendering
+- **THEN** the CLI writes no rendered stdout and does not create, truncate, or modify any output file

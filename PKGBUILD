@@ -1,6 +1,6 @@
 # Maintainer: Fabio Montefuscolo <fabio.montefuscolo@gmail.com>
 pkgname=rtpl
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="A command-line tool for rendering Jinja2 templates with data from various sources"
 arch=('x86_64')

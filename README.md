@@ -2,14 +2,14 @@
 
 [![CI](https://github.com/fabiomontefuscolo/rtpl/actions/workflows/ci.yml/badge.svg)](https://github.com/fabiomontefuscolo/rtpl/actions/workflows/ci.yml)
 
-A command-line tool for rendering Jinja2 templates with data from various sources. RTPL (Render Template) allows you to combine template files with JSON data and environment variables to generate text output.
+A command-line tool for rendering Jinja2 templates with JSON data and environment variables. RTPL (Render Template) applies one template independently to each data input and writes the results to stdout or files.
 
 ## Purpose
 
 RTPL simplifies the process of generating configuration files, documents, or any text-based output by:
 
 - Rendering Jinja2 templates with context data
-- Supporting multiple input sources (files or stdin)
+- Rendering ordered batches from JSON files or a single stdin input
 - Providing access to environment variables within templates
 - Outputting to files or stdout
 
@@ -51,57 +51,65 @@ cargo build --release
 
 ## Usage
 
-RTPL can be used in several ways depending on your needs:
+```text
+rtpl --template <FILE> [--output <OUTPUT>] [DATA_FILES]...
+```
+
+RTPL requires a template file and renders it once for each selected data input.
 
 ### Basic Usage
 
 ```bash
-# Render a template file with environment variables
-rtpl --template example.j2 --output result.txt
+# Render one JSON data file
+rtpl -t config.j2 data.json
 
-# Render a template from stdin
-rtpl < example.j2 > result.txt
+# Render multiple files independently, in the supplied order
+rtpl -t config.j2 defaults.json production.json
 
-# Render a template with JSON data
-rtpl --template example.j2 --data-file data.json --output result.txt
+# Read one JSON object from stdin when no data files are supplied
+rtpl -t config.j2 < data.json
+
+# Write one output per input; the destination directory must already exist
+mkdir -p rendered
+rtpl -t config.j2 defaults.json production.json -o 'rendered/{name}.conf'
 ```
 
-### Input Methods
+### Data Inputs
 
-RTPL accepts templates and data from various sources:
+- **Template:** `-t, --template <FILE>` is required. RTPL reads the template only from this file.
+- **Data files:** Zero or more positional paths supply JSON data. Each file is rendered independently with its own values at the root context and `_ENV` for environment variables. Files are never merged, and no filename-derived variables are added.
+- **Standard input:** When no positional data files are supplied, non-interactive stdin is read as one JSON data input. Empty or whitespace-only stdin is treated as `{}`. An interactive invocation without data files renders once with `{}` without waiting for input. If any data files are supplied, stdin is ignored.
+- **JSON roots:** Every selected file or non-empty stdin input must contain a JSON object at its root. Arrays, scalars, and `null` are rejected with an error identifying the input source.
 
-1. **Template from stdin**:
+The order of positional data files is the rendering and output order. Shell wildcards can select a batch; RTPL uses the expanded file list supplied by the shell and does not expand wildcards itself:
+
 ```bash
-rtpl << EOF > result.txt
-Hello {{ _ENV['USER'] }}!
-Your home is at {{ _ENV['HOME'] }}
-EOF
+rtpl -t config.j2 *.json
 ```
 
-2. **Template from file, data from stdin**:
-```bash
-rtpl --template example.j2 << EOF > output.txt
-{
-  "name": "John Doe",
-  "age": 30
-}
-EOF
-```
+### Output
 
-3. **Template and data from files**:
-```bash
-rtpl --template example.j2 --data-file data.json --output result.txt
-```
+- **Stdout:** Without `--output`, rendered results are concatenated to stdout in data-input order. RTPL adds no separators, newlines, or other bytes between results.
+- **Combined file:** `-o combined.conf` writes the same exact concatenation to one file.
+- **Per-input files:** An output containing `{name}`, such as `-o 'rendered/{name}.conf'`, writes one result per positional data file. Each `{name}` placeholder is replaced with the input file's stem, so `defaults.json` produces `rendered/defaults.conf` in this example. This mode requires at least one positional data file; it is rejected whenever no data files are supplied, including piped-stdin and interactive empty-data invocations.
+
+Templates must provide any separators or trailing newlines needed between combined results. Output directories are not created automatically; create the parent directory before using either combined or per-input file output. RTPL rejects duplicate per-input output paths before writing, including collisions caused by equal file stems.
+
+RTPL loads and validates all selected inputs, validates output paths, and renders the complete batch before writing anything. Argument, input, path-validation, and rendering failures therefore produce no rendered output or output-file changes. Diagnostics go to stderr. Once output writing starts, an I/O failure can leave partial results; writes are not transactional.
 
 ### Environment Variables
 
-Environment variables are automatically available in templates via the `_ENV` object:
+Environment variables are available to every rendering through the `_ENV` object. For example, with this `environment.j2` template:
 
-```bash
-rtpl << EOF
+```jinja
 Username: {{ _ENV['USER'] }}
 Home directory: {{ _ENV['HOME'] }}
-EOF
+```
+
+Render it with empty data and the current environment:
+
+```bash
+rtpl -t environment.j2
 ```
 
 ### Custom Filters
@@ -168,13 +176,13 @@ server {
 
 **Command:**
 ```bash
-rtpl --template config.j2 --data-file config.json --output nginx.conf
+rtpl -t config.j2 config.json -o nginx.conf
 ```
 
-### Example 2: Generate a report with inline template
+### Example 2: Generate a report with environment variables and defaults
 
-```bash
-rtpl << EOF > report.txt
+**Template (`report.j2`):**
+```jinja
 # System Report
 
 Generated by: {{ _ENV['USER'] }}
@@ -183,15 +191,66 @@ Date: {{ _ENV['DATE'] | default("Unknown") }}
 ## System Information
 - Hostname: {{ hostname | default("Unknown") }}
 - Environment: {{ environment | default("development") }}
-EOF
 ```
+
+**Command:**
+```bash
+rtpl -t report.j2 > report.txt
+```
+
+With no data files or piped JSON, this interactive invocation uses an empty object, so the defaults supply `hostname` and `environment` while `_ENV` remains available.
 
 ## Parameters
 
-- `--template, -t`: The template file to render. If not specified, the script will read from stdin.
-- `--stdin`: The input type. It can be `template` or `data`. If not specified, it tries to guess based on other parameters.
-- `--output, -o`: The output file. If not specified, the script will print to stdout.
-- `--data-file`: The JSON data file to use for template rendering.
+- `-t, --template <FILE>`: Required template file. RTPL never reads a template from stdin.
+- `[DATA_FILES]...`: Optional ordered JSON data files. Every file must have an object at its root. If omitted, RTPL selects stdin or empty data as described above.
+- `-o, --output <OUTPUT>`: Optional combined output file or per-input pattern containing `{name}`. If omitted, results are written to stdout.
+- `-h, --help`: Print command help.
+- `-V, --version`: Print the RTPL version.
+
+## Migration from 0.1.0 to 0.2.0
+
+Version 0.2.0 requires an explicit template file, replaces the old data-file option with positional paths, and removes stdin mode selection. The removed options are rejected; update scripts as follows.
+
+### Data file input
+
+**0.1.0 command (old interface):**
+```bash
+rtpl --template config.j2 --data-file data.json --output result.txt
+```
+
+**0.2.0 command:**
+```bash
+rtpl -t config.j2 data.json -o result.txt
+```
+
+### JSON data from stdin
+
+**0.1.0 command (old interface):**
+```bash
+rtpl --template config.j2 --stdin data < data.json
+```
+
+**0.2.0 command:**
+```bash
+rtpl -t config.j2 < data.json
+```
+
+### Template formerly supplied on stdin
+
+Save the template as a file and pass that file with `--template`.
+
+**0.1.0 command (old interface):**
+```bash
+rtpl < config.j2 > result.txt
+```
+
+**0.2.0 command:**
+```bash
+rtpl -t config.j2 > result.txt
+```
+
+Users who need the previous interface can install the 0.1.0 binary. No data or state migration is required.
 
 ## Development
 
@@ -240,7 +299,6 @@ Developers can easily add new custom filters to extend RTPL's functionality. All
 ## Roadmap
 
 - Add support for TOML files
-- Add support to input multiple data files
 - Add more Jinja2-compatible filters as needed
 
 ## Known Issues

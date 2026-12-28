@@ -1,6 +1,6 @@
 [package]
 name = "rtpl"
-version = "0.1.0"
+version = "0.2.0"
 license = "MIT"
 description = "A command-line tool for rendering Jinja2 templates with data from various sources"
 repository = "https://github.com/fabiomontefuscolo/rtpl"

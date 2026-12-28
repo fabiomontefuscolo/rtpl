@@ -1,8 +1,8 @@
 # Release Notes
 
-## 0.2.0
+## 0.3.0
 
-RTPL 0.2.0 replaces inferred input modes with an explicit template argument and ordered, independent rendering jobs. This release contains breaking CLI changes.
+RTPL 0.3.0 replaces inferred input modes with an explicit template argument and ordered, independent rendering jobs. This release contains breaking CLI changes.
 
 ### Breaking input changes
 
@@ -21,41 +21,41 @@ RTPL 0.2.0 replaces inferred input modes with an explicit template argument and 
 - Pattern output requires at least one positional data file; it is rejected for every invocation without data files, including piped-stdin and interactive empty-data invocations. RTPL also rejects duplicate output paths, including collisions between equal file stems in different directories.
 - Parent directories must already exist for combined and per-input outputs. RTPL does not create missing directories.
 
-### Migration from 0.1.0
+### Migration from 0.2.3
 
-The following examples show the old 0.1.0 interface and its 0.2.0 replacement.
+The following examples show the old 0.2.3 interface and its 0.3.0 replacement.
 
-**Data file input — 0.1.0:**
+**Data file input — 0.2.3:**
 ```bash
 rtpl --template config.j2 --data-file data.json --output result.txt
 ```
 
-**Data file input — 0.2.0:**
+**Data file input — 0.3.0:**
 ```bash
 rtpl -t config.j2 data.json -o result.txt
 ```
 
-**JSON data from stdin — 0.1.0:**
+**JSON data from stdin — 0.2.3:**
 ```bash
 rtpl --template config.j2 --stdin data < data.json
 ```
 
-**JSON data from stdin — 0.2.0:**
+**JSON data from stdin — 0.3.0:**
 ```bash
 rtpl -t config.j2 < data.json
 ```
 
-**Template from stdin — 0.1.0:**
+**Template from stdin — 0.2.3:**
 ```bash
 rtpl < config.j2 > result.txt
 ```
 
-**Explicit template file — 0.2.0:**
+**Explicit template file — 0.3.0:**
 ```bash
 rtpl -t config.j2 > result.txt
 ```
 
-Users who need the previous interface can install the 0.1.0 binary. No data or state migration is required.
+Users who need the previous interface can install the 0.2.3 binary. No data or state migration is required.
 
 ### Failure handling and output caveats
 

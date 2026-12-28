@@ -208,30 +208,30 @@ With no data files or piped JSON, this interactive invocation uses an empty obje
 - `-h, --help`: Print command help.
 - `-V, --version`: Print the RTPL version.
 
-## Migration from 0.1.0 to 0.2.0
+## Migration from 0.2.3 to 0.3.0
 
-Version 0.2.0 requires an explicit template file, replaces the old data-file option with positional paths, and removes stdin mode selection. The removed options are rejected; update scripts as follows.
+Version 0.3.0 requires an explicit template file, replaces the old data-file option with positional paths, and removes stdin mode selection. The removed options are rejected; update scripts as follows.
 
 ### Data file input
 
-**0.1.0 command (old interface):**
+**0.2.3 command (old interface):**
 ```bash
 rtpl --template config.j2 --data-file data.json --output result.txt
 ```
 
-**0.2.0 command:**
+**0.3.0 command:**
 ```bash
 rtpl -t config.j2 data.json -o result.txt
 ```
 
 ### JSON data from stdin
 
-**0.1.0 command (old interface):**
+**0.2.3 command (old interface):**
 ```bash
 rtpl --template config.j2 --stdin data < data.json
 ```
 
-**0.2.0 command:**
+**0.3.0 command:**
 ```bash
 rtpl -t config.j2 < data.json
 ```
@@ -240,17 +240,17 @@ rtpl -t config.j2 < data.json
 
 Save the template as a file and pass that file with `--template`.
 
-**0.1.0 command (old interface):**
+**0.2.3 command (old interface):**
 ```bash
 rtpl < config.j2 > result.txt
 ```
 
-**0.2.0 command:**
+**0.3.0 command:**
 ```bash
 rtpl -t config.j2 > result.txt
 ```
 
-Users who need the previous interface can install the 0.1.0 binary. No data or state migration is required.
+Users who need the previous interface can install the 0.2.3 binary. No data or state migration is required.
 
 ## Development
 

@@ -4,146 +4,163 @@
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::fs;
-use std::io::{self, Read, Write};
+use std::io::Read;
+use std::path::Path;
 use tera::{Context as TeraContext, Tera};
 
 use crate::filters::register_filters;
 
-pub fn load_template(template_file: Option<&str>, from_stdin: bool) -> Result<String> {
-    match (template_file, from_stdin) {
-        // file is there and stdin is NOT
-        (Some(file), false) => read_template_from_file(file),
+const TEMPLATE_NAME: &str = "template";
 
-        // file is there and stdin is there
-        (Some(_), true) => Err(anyhow::anyhow!(
-            "Cannot read template from both file and stdin"
-        )),
+pub struct TemplateRenderer {
+    tera: Tera,
+}
 
-        // file is NOT there and stdin is there
-        (None, true) => read_template_from_stdin(),
+impl TemplateRenderer {
+    pub fn new(template_content: &str) -> Result<Self> {
+        let mut tera = Tera::default();
+        register_filters(&mut tera);
+        tera.add_raw_template(TEMPLATE_NAME, template_content)
+            .context("Failed to add template to Tera")?;
 
-        // file is NOT there and stdin is NOT there
-        (None, false) => Err(anyhow::anyhow!("No template file provided")),
+        Ok(Self { tera })
+    }
+
+    pub fn render(&self, context: &Value) -> Result<String> {
+        let context = match context {
+            Value::Object(map) => {
+                let mut tera_context = TeraContext::new();
+                for (key, value) in map {
+                    tera_context.insert(key, value);
+                }
+                tera_context
+            }
+            _ => TeraContext::new(),
+        };
+
+        self.tera
+            .render(TEMPLATE_NAME, &context)
+            .context("Failed to render template")
     }
 }
 
-pub fn read_template_from_stdin() -> Result<String> {
-    let mut buffer = String::new();
-    io::stdin()
-        .read_to_string(&mut buffer)
-        .context("Failed to read template from stdin")?;
-    Ok(buffer)
-}
-
-pub fn read_template_from_file(template_file: &str) -> Result<String> {
+pub fn load_template(template_file: &Path) -> Result<String> {
     let mut buffer = String::new();
     fs::File::open(template_file)
-        .with_context(|| format!("Failed to open template file: {}", template_file))?
+        .with_context(|| format!("Failed to open template file: {}", template_file.display()))?
         .read_to_string(&mut buffer)
         .context("Failed to read template from file")?;
     Ok(buffer)
-}
-
-pub fn render_template(template_content: &str, context: &Value) -> Result<String> {
-    let mut tera = Tera::default();
-
-    // Register all custom filters
-    register_filters(&mut tera);
-
-    // Register the template with a name
-    tera.add_raw_template("template", template_content)
-        .context("Failed to add template to Tera")?;
-
-    // Convert serde_json::Value to TeraContext
-    let context = match context {
-        Value::Object(map) => {
-            let mut tera_context = TeraContext::new();
-            for (key, value) in map {
-                tera_context.insert(key, value);
-            }
-            tera_context
-        }
-        _ => TeraContext::new(),
-    };
-
-    // Render the template
-    tera.render("template", &context)
-        .context("Failed to render template")
-}
-
-pub fn write_output(content: &str, output_file: Option<&str>) -> Result<()> {
-    if let Some(file) = output_file {
-        fs::write(file, content)
-            .with_context(|| format!("Failed to write to output file: {}", file))?;
-    } else {
-        io::stdout()
-            .write_all(content.as_bytes())
-            .context("Failed to write to stdout")?;
-    }
-
-    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
-    use std::fs;
     use std::io::Write;
     use tempfile::NamedTempFile;
 
     #[test]
-    fn test_load_template_from_file() {
+    fn loads_template_content_from_file() {
         let mut temp_file = NamedTempFile::new().unwrap();
         let template_content = "Hello {{ name }}!";
         write!(temp_file, "{}", template_content).unwrap();
 
-        let file_path = temp_file.path().to_str().unwrap();
-
-        let result = load_template(Some(file_path), false).unwrap();
+        let result = load_template(temp_file.path()).unwrap();
 
         assert_eq!(result, template_content);
     }
 
     #[test]
-    fn test_render_template() {
-        let template_content = "Hello {{ name }}!";
-
-        let context = json!({
-            "name": "World"
-        });
-
-        let result = render_template(template_content, &context).unwrap();
-
-        assert_eq!(result, "Hello World!");
-    }
-
-    #[test]
-    fn test_render_template_with_env() {
-        let template_content = "User: {{ _ENV.USER }}";
-
-        let context = json!({
-            "_ENV": {
-                "USER": "test_user"
-            }
-        });
-
-        let result = render_template(template_content, &context).unwrap();
-
-        assert_eq!(result, "User: test_user");
-    }
-
-    #[test]
-    fn test_write_output_to_file() {
-        let content = "Test output";
-
+    fn reports_template_load_errors_with_the_path() {
         let temp_file = NamedTempFile::new().unwrap();
-        let file_path = temp_file.path().to_str().unwrap();
+        let template_path = temp_file.path().to_path_buf();
+        drop(temp_file);
 
-        write_output(content, Some(file_path)).unwrap();
+        let error = load_template(&template_path).unwrap_err();
 
-        let result = fs::read_to_string(file_path).unwrap();
+        assert!(format!("{error:#}").contains(&format!(
+            "Failed to open template file: {}",
+            template_path.display()
+        )));
+    }
 
-        assert_eq!(result, content);
+    #[test]
+    fn rejects_invalid_templates_during_construction() {
+        let error = match TemplateRenderer::new("{{ name ") {
+            Ok(_) => panic!("invalid template should fail during construction"),
+            Err(error) => error,
+        };
+
+        assert!(error.to_string().contains("Failed to add template to Tera"));
+    }
+
+    #[test]
+    fn renders_repeatedly_without_context_leakage() {
+        let renderer = TemplateRenderer::new(
+            "{{ name }}:{{ first_only | default(value='') }}:{{ second_only | default(value='') }}",
+        )
+        .unwrap();
+        let first = json!({"name": "first", "first_only": "first-only"});
+        let second = json!({"name": "second", "second_only": "second-only"});
+
+        assert_eq!(renderer.render(&first).unwrap(), "first:first-only:");
+        assert_eq!(renderer.render(&second).unwrap(), "second::second-only");
+        assert_eq!(renderer.render(&first).unwrap(), "first:first-only:");
+    }
+
+    #[test]
+    fn preserves_input_order_when_results_are_collected() {
+        let renderer = TemplateRenderer::new("{{ name }};").unwrap();
+        let inputs = [
+            json!({"name": "first"}),
+            json!({"name": "second"}),
+            json!({"name": "third"}),
+        ];
+
+        let results = inputs
+            .iter()
+            .map(|input| renderer.render(input))
+            .collect::<Result<Vec<_>>>()
+            .unwrap();
+
+        assert_eq!(results.join(""), "first;second;third;");
+    }
+
+    #[test]
+    fn renders_environment_from_each_context() {
+        let renderer = TemplateRenderer::new("{{ _ENV.USER }}:{{ _ENV.MODE }};").unwrap();
+        let contexts = [
+            json!({"_ENV": {"USER": "alice", "MODE": "development"}}),
+            json!({"_ENV": {"USER": "bob", "MODE": "production"}}),
+        ];
+
+        let results = contexts
+            .iter()
+            .map(|context| renderer.render(context))
+            .collect::<Result<Vec<_>>>()
+            .unwrap();
+
+        assert_eq!(results.join(""), "alice:development;bob:production;");
+    }
+
+    #[test]
+    fn registers_the_tojson_filter_during_construction() {
+        let renderer =
+            TemplateRenderer::new("{{ data | tojson }}|{{ data | tojson(indent=2) }}").unwrap();
+        let context = json!({"data": {"key": "value"}});
+
+        let result = renderer.render(&context).unwrap();
+
+        assert_eq!(result, "{\"key\":\"value\"}|{\n  \"key\": \"value\"\n}");
+    }
+
+    #[test]
+    fn preserves_empty_context_behavior_for_non_object_values() {
+        let renderer = TemplateRenderer::new("{{ name | default(value='empty') }}").unwrap();
+
+        for context in [json!(["value"]), json!("value"), json!(null)] {
+            assert_eq!(renderer.render(&context).unwrap(), "empty");
+        }
     }
 }

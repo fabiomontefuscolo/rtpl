@@ -63,7 +63,7 @@ Add integration tests using Cargo's binary path and `std::process::Command` for 
 
 ## Risks / Trade-offs
 
-- [Existing scripts using template stdin or removed options will fail] → Document explicit before/after commands and release the breaking interface as 0.2.0.
+- [Existing scripts using template stdin or removed options will fail] → Document explicit before/after commands and release the breaking interface as 0.3.0.
 - [Concatenated structured documents can be invalid without delimiters] → Preserve exact template output and document that templates must provide any desired separators or trailing newlines.
 - [Different directories can contain identical file stems] → Resolve and reject duplicate output paths before writing.
 - [Rendering an entire batch before output increases peak memory use] → Prefer predictable no-output behavior for pre-write failures in this small CLI; output I/O failures may still leave partial results. Revisit buffering only if large-batch usage demonstrates a need.
@@ -74,4 +74,4 @@ Add integration tests using Cargo's binary path and `std::process::Command` for 
 - Replace `rtpl --template config.j2 --data-file data.json` with `rtpl -t config.j2 data.json`.
 - Replace `rtpl --template config.j2 --stdin data` with `rtpl -t config.j2 < data.json`.
 - Replace template-stdin invocations such as `rtpl < config.j2` with a template file passed through `-t config.j2`.
-- Update all README examples and release notes before publishing 0.2.0. Users needing the old interface can install the previous 0.1.0 binary; no data or state migration is required.
+- Update all README examples and release notes before publishing 0.3.0. Users needing the old interface can install the previous 0.2.3 binary; no data or state migration is required.

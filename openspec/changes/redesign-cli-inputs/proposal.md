@@ -14,7 +14,7 @@ The current CLI makes stdin switch between template and data roles through `--st
 - With `--output <FILE>`, write the combined results to one file. With an output pattern containing `{name}`, write one result per data input, substituting the input file stem for `{name}`.
 - Reject ambiguous or unsafe output requests, including duplicate output paths and multi-input output options that would overwrite results. Require output directories to exist.
 - Load, validate, and render the complete batch before emitting results. Pre-write failures produce no rendered output; output I/O failures may leave partial results.
-- Update CLI help, README examples, tests, and package metadata for the redesigned 0.2.0 interface.
+- Update CLI help, README examples, tests, and package metadata for the redesigned 0.3.0 interface.
 
 ## Capabilities
 
@@ -28,4 +28,4 @@ None; the repository has no existing capability specs.
 
 ## Impact
 
-The change affects CLI parsing and validation in `src/cli.rs`, orchestration in `src/main.rs`, data and template loading in `src/data.rs` and `src/template.rs`, and output routing in a new `src/output.rs`. Unit tests and new process-level tests in `tests/cli.rs` cover the behavior, and user-facing examples in `README.md` are updated. `Cargo.toml`, `Cargo.lock`, and `PKGBUILD` will reflect the new package version, with 0.2.0 release notes documenting migration. No new third-party dependency is expected.
+The change affects CLI parsing and validation in `src/cli.rs`, orchestration in `src/main.rs`, data and template loading in `src/data.rs` and `src/template.rs`, and output routing in a new `src/output.rs`. Unit tests and new process-level tests in `tests/cli.rs` cover the behavior, and user-facing examples in `README.md` are updated. `Cargo.toml`, `Cargo.lock`, and `PKGBUILD` will reflect the new package version, with 0.3.0 release notes documenting migration. No new third-party dependency is expected.

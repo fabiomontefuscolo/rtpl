@@ -7,10 +7,10 @@
 
 ## 2. Unmodified data contexts and migration
 
-- [ ] 2.1 Add process-level coverage for environment lookup across multiple inputs, a JSON `_ENV` key preserved alongside filter lookup, and missing-variable failure without rendered output; use `Command::env` and `env_remove`, and confirm the `_ENV` preservation case fails before removing injection.
-- [ ] 2.2 Remove `add_environment_to_context`, its invocation, obsolete tests, and unused imports from `src/main.rs` and `src/data.rs`; replace the old renderer environment-context test and verify the complete behavior suite passes with `cargo test`.
-- [ ] 2.3 Update `README.md` and `RELEASE_NOTES.md` with the `env` filter, `_ENV` data-preservation behavior, breaking-change note, and before/after migration examples; verify the documented lookup and default examples against the CLI with controlled environment values.
+- [x] 2.1 Add process-level coverage for environment lookup across multiple inputs, a JSON `_ENV` key preserved alongside filter lookup, and missing-variable failure without rendered output; use `Command::env` and `env_remove`, and confirm the `_ENV` preservation case fails before removing injection.
+- [x] 2.2 Remove `add_environment_to_context`, its invocation, obsolete tests, and unused imports from `src/main.rs` and `src/data.rs`; replace the old renderer environment-context test and verify the complete behavior suite passes with `cargo test`.
+- [x] 2.3 Update `README.md` and `RELEASE_NOTES.md` with the `env` filter, `_ENV` data-preservation behavior, breaking-change note, and before/after migration examples; verify the documented lookup and default examples against the CLI with controlled environment values.
 
 ## 3. Final verification
 
-- [ ] 3.1 Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test --release`, resolving any failures so all final checks pass.
+- [x] 3.1 Run `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test --release`, resolving any failures so all final checks pass.

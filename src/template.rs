@@ -128,23 +128,6 @@ mod tests {
     }
 
     #[test]
-    fn renders_environment_from_each_context() {
-        let renderer = TemplateRenderer::new("{{ _ENV.USER }}:{{ _ENV.MODE }};").unwrap();
-        let contexts = [
-            json!({"_ENV": {"USER": "alice", "MODE": "development"}}),
-            json!({"_ENV": {"USER": "bob", "MODE": "production"}}),
-        ];
-
-        let results = contexts
-            .iter()
-            .map(|context| renderer.render(context))
-            .collect::<Result<Vec<_>>>()
-            .unwrap();
-
-        assert_eq!(results.join(""), "alice:development;bob:production;");
-    }
-
-    #[test]
     fn renders_env_filter_with_dynamic_variable_name() {
         let renderer = TemplateRenderer::new("{{ variable_name | env }}").unwrap();
         let context = json!({"variable_name": "RTPL_TEST_TEMPLATE_ENV_DYNAMIC"});

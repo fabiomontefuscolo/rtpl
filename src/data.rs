@@ -3,8 +3,6 @@
 //
 use anyhow::{bail, Context, Result};
 use serde_json::Value;
-use std::collections::HashMap;
-use std::env;
 use std::fs;
 use std::io::{self, IsTerminal, Read};
 use std::path::{Path, PathBuf};
@@ -116,18 +114,6 @@ fn json_type(value: &Value) -> &'static str {
 
 fn empty_object() -> Value {
     Value::Object(serde_json::Map::new())
-}
-
-pub fn add_environment_to_context(context: &mut Value) {
-    let env_vars: HashMap<String, Value> =
-        env::vars().map(|(k, v)| (k, Value::String(v))).collect();
-
-    if let Value::Object(ref mut map) = context {
-        map.insert(
-            "_ENV".to_string(),
-            Value::Object(env_vars.into_iter().collect()),
-        );
-    }
 }
 
 /**
@@ -306,29 +292,5 @@ mod tests {
             "{message}"
         );
         assert!(message.contains("read failed"), "{message}");
-    }
-
-    #[test]
-    fn environment_replaces_data_environment_and_preserves_other_values() {
-        let expected_environment = Value::Object(
-            env::vars()
-                .map(|(key, value)| (key, Value::String(value)))
-                .collect(),
-        );
-        let mut context = json!({"preserved": true, "_ENV": {"from_data": true}});
-
-        add_environment_to_context(&mut context);
-
-        assert_eq!(context["preserved"], json!(true));
-        assert_eq!(context["_ENV"], expected_environment);
-    }
-
-    #[test]
-    fn environment_leaves_non_object_context_unchanged() {
-        let mut context = json!(["unchanged"]);
-
-        add_environment_to_context(&mut context);
-
-        assert_eq!(context, json!(["unchanged"]));
     }
 }

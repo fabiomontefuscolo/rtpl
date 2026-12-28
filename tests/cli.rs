@@ -80,6 +80,74 @@ fn multiple_files_render_independently_in_argument_order() {
 }
 
 #[test]
+fn env_filter_is_available_for_every_input() {
+    let dir = TempDir::new().unwrap();
+    let template = template(&dir, r#"{{ "RTPL_CLI_ENV_SHARED" | env }}:{{ name }};"#);
+    let first = dir.path().join("first.json");
+    let second = dir.path().join("second.json");
+    write_file(&first, r#"{"name":"first"}"#);
+    write_file(&second, r#"{"name":"second"}"#);
+
+    let output = run(
+        rtpl()
+            .arg("-t")
+            .arg(&template)
+            .arg(&first)
+            .arg(&second)
+            .env("RTPL_CLI_ENV_SHARED", "shared"),
+        "",
+    );
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "shared:first;shared:second;");
+}
+
+#[test]
+fn json_env_key_is_preserved_alongside_process_lookup() {
+    let dir = TempDir::new().unwrap();
+    let template = template(&dir, r#"{{ _ENV.USER }}|{{ "USER" | env }}"#);
+    let data = dir.path().join("data.json");
+    write_file(&data, r#"{"_ENV":{"USER":"json-user"}}"#);
+
+    let output = run(
+        rtpl()
+            .arg("-t")
+            .arg(&template)
+            .arg(&data)
+            .env("USER", "process-user"),
+        "",
+    );
+
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout(&output), "json-user|process-user");
+}
+
+#[test]
+fn missing_env_variable_prevents_all_rendered_output() {
+    let dir = TempDir::new().unwrap();
+    let template = template(&dir, "{{ variable_name | env }}");
+    let first = dir.path().join("first.json");
+    let second = dir.path().join("second.json");
+    write_file(&first, r#"{"variable_name":"RTPL_CLI_ENV_PRESENT"}"#);
+    write_file(&second, r#"{"variable_name":"RTPL_CLI_ENV_ABSENT"}"#);
+
+    let output = run(
+        rtpl()
+            .arg("-t")
+            .arg(&template)
+            .arg(&first)
+            .arg(&second)
+            .env("RTPL_CLI_ENV_PRESENT", "present")
+            .env_remove("RTPL_CLI_ENV_ABSENT"),
+        "",
+    );
+
+    assert!(!output.status.success());
+    assert!(stdout(&output).is_empty());
+    assert!(stderr(&output).contains("RTPL_CLI_ENV_ABSENT"));
+}
+
+#[test]
 fn piped_stdin_is_json_data() {
     let dir = TempDir::new().unwrap();
     let template = template(&dir, "Hello {{ name }}");

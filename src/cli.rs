@@ -7,12 +7,15 @@ use std::path::PathBuf;
 #[derive(Parser, Debug)]
 #[command(author, version, about, long_about = None)]
 pub struct Args {
+    /// Template file to render.
     #[arg(short, long, value_name = "FILE")]
     pub template: PathBuf,
 
+    /// Combined output file or per-input pattern containing `{name}`.
     #[arg(short, long, value_name = "FILE")]
     pub output: Option<String>,
 
+    /// JSON object data files rendered independently in the supplied order.
     #[arg(value_name = "DATA_FILE")]
     pub data_files: Vec<PathBuf>,
 }

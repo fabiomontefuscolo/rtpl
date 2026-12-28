@@ -13,11 +13,11 @@
 
 ## 3. User documentation and release metadata
 
-- [ ] 3.1 Rewrite README usage and parameter sections for the new CLI, document JSON object roots, independent wildcard rendering, separator-free concatenation, output patterns with existing directories, and migration from template-stdin/`--data-file` workflows; verify the revised examples using temporary template and JSON fixtures.
-- [ ] 3.2 Update the package version to 0.3.0 in `Cargo.toml` and refresh `Cargo.lock`; verify the binary reports `rtpl 0.3.0` with `cargo run -- --version`.
-- [ ] 3.3 Update `PKGBUILD` `pkgver` to 0.3.0 and prepare 0.3.0 release notes covering the breaking input changes and migration; verify the package metadata matches the Cargo version and the release notes match the README.
+- [x] 3.1 Rewrite README usage and parameter sections for the new CLI, document JSON object roots, independent wildcard rendering, separator-free concatenation, output patterns with existing directories, and migration from template-stdin/`--data-file` workflows; verify the revised examples using temporary template and JSON fixtures.
+- [x] 3.2 Update the package version to 0.3.0 in `Cargo.toml` and refresh `Cargo.lock`; verify the binary reports `rtpl 0.3.0` with `cargo run -- --version`.
+- [x] 3.3 Update `PKGBUILD` `pkgver` to 0.3.0 and prepare 0.3.0 release notes covering the breaking input changes and migration; verify the package metadata matches the Cargo version and the release notes match the README.
 
 ## 4. Integration verification
 
-- [ ] 4.1 Run `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, and `cargo test`, confirming all checks pass.
-- [ ] 4.2 Smoke-test `rtpl --help`, a shell-expanded `*json` batch to stdout, and, after creating `rendered/`, `-o 'rendered/{name}.conf'`; confirm help matches the README, stdout preserves shell-supplied order without inserted bytes, and each split output contains only its own data context.
+- [x] 4.1 Run `cargo fmt --all -- --check`, `cargo clippy --all-targets --all-features -- -D warnings`, and `cargo test`, confirming all checks pass.
+- [x] 4.2 Smoke-test `rtpl --help`, a shell-expanded `*json` batch to stdout, and, after creating `rendered/`, `-o 'rendered/{name}.conf'`; confirm help matches the README, stdout preserves shell-supplied order without inserted bytes, and each split output contains only its own data context.
